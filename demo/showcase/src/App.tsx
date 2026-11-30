@@ -74,9 +74,12 @@ function isHtmlInCanvasEnabled() {
     return true
   }
 
-  const queuePrototype = (globalThis as { GPUQueue?: { prototype?: object } }).GPUQueue?.prototype
+  const queuePrototype = (globalThis as {
+    GPUQueue?: { prototype: { drawElementImageToTexture?: unknown; copyElementImageToTexture?: unknown } }
+  }).GPUQueue?.prototype
 
-  return queuePrototype !== undefined && 'copyElementImageToTexture' in queuePrototype
+  return typeof queuePrototype?.drawElementImageToTexture === 'function' ||
+    typeof queuePrototype?.copyElementImageToTexture === 'function'
 }
 
 export default function App() {
@@ -100,12 +103,11 @@ export default function App() {
         {!htmlInCanvasEnabled ? (
           <section className={styles.unsupportedNote} aria-labelledby="unsupported-title">
             <h1 id="unsupported-title" className={styles.unsupportedTitle}>
-              HTML in Canvas is not enabled
+              This browser is missing WebGPU or HTML-in-Canvas support
             </h1>
             <p className={styles.unsupportedCopy}>
-              Enable Chrome's HTML-in-Canvas flag, then reload this page.
+              Open this page in Chrome 157 or later with WebGPU enabled.
             </p>
-            <code className={styles.unsupportedFlag}>chrome://flags/#canvas-draw-element</code>
           </section>
         ) : (
           <>

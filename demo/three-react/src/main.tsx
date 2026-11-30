@@ -222,7 +222,6 @@ function useThreeIntegration(
         return
       }
 
-      sceneCanvas.setAttribute('layoutsubtree', 'true')
       const renderer = new WebGPURenderer({
         canvas: sceneCanvas,
         antialias: false,

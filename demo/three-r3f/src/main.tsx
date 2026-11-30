@@ -51,9 +51,6 @@ function App() {
           <Canvas
             camera={{ position: [0, 1.2, 5], fov: 45, near: 0.1, far: 100 }}
             gl={async (props) => {
-              if (props.canvas instanceof HTMLCanvasElement) {
-                props.canvas.setAttribute('layoutsubtree', 'true')
-              }
               const renderer = new THREE.WebGPURenderer(props as ConstructorParameters<typeof THREE.WebGPURenderer>[0])
               renderer.outputColorSpace = THREE.SRGBColorSpace
               await renderer.init()

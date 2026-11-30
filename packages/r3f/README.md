@@ -156,7 +156,7 @@ Exported types are `LiquidGlassR3FDpr`, `LiquidGlassR3FOutputTexture`, `LiquidGl
 ## Integration Notes
 
 - This package requires R3F with an initialized Three WebGPU renderer.
-- DOM-backed `Html` content from `@liquid-dom/react` requires the experimental HTML-in-Canvas API, currently available only behind Chrome's Canvas Draw Element flag: `chrome://flags/#canvas-draw-element`.
+- DOM-backed `Html` content from `@liquid-dom/react` requires HTML-in-Canvas, enabled by default in Chrome 157 and later.
 - `renderPriority` must be positive so the bridge can take over final rendering.
 - The component API wires liquid-scene invalidations into R3F invalidation, including demand-driven frame loops.
 - The hook API is lower-level. If you use it directly, make sure the supplied `LiquidScene` invalidates R3F when layout or frame state changes.

@@ -160,7 +160,7 @@ Call `destroy()` when the adapter is no longer needed so GPU resources owned by 
 - `WebGLRenderer` is not supported.
 - A Three `Texture` or `RenderTarget` must have an initialized backend GPU texture before it can be used as `backdrop`; render to it first if needed.
 - Use `WebGpuDomContentSource` from `@liquid-dom/core` when the liquid-glass scene includes DOM-backed `Html` content.
-- DOM-backed `Html` content requires the experimental HTML-in-Canvas API, currently available only behind Chrome's Canvas Draw Element flag: `chrome://flags/#canvas-draw-element`.
+- DOM-backed `Html` content requires HTML-in-Canvas, enabled by default in Chrome 157 and later.
 - Reference: [WICG HTML-in-Canvas](https://wicg.github.io/html-in-canvas/).
 
 ## Local Development

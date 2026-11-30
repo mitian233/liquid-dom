@@ -122,7 +122,6 @@ async function main() {
     return
   }
 
-  sceneCanvas.setAttribute('layoutsubtree', 'true')
   const renderer = new WebGPURenderer({
     canvas: sceneCanvas,
     antialias: false,
