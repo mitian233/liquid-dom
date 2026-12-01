@@ -94,7 +94,6 @@ export class Renderer {
     this.scene = options.scene ?? new Scene()
     this.maxDpr = options.maxDpr ?? 2
     this.targetCanvas = document.createElement('canvas')
-    this.targetCanvas.setAttribute('layoutsubtree', 'true')
     this.targetCanvas.style.display = 'block'
     this.domContent = new DomContentSync({
       targetCanvas: this.targetCanvas,

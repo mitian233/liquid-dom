@@ -56,8 +56,8 @@ Use the package READMEs for package-level build and test commands.
 
 ## Browser And Runtime Requirements
 
-The liquid-glass renderer requires WebGPU. DOM-backed `Html` content also requires the experimental HTML-in-Canvas API, which is currently available only behind Chrome's Canvas Draw Element flag: `chrome://flags/#canvas-draw-element`. The implementation uses `<canvas layoutsubtree>` and canvas paint events to copy live DOM content into GPU textures.
+The liquid-glass renderer requires WebGPU. DOM-backed `Html` content also requires HTML-in-Canvas, which is enabled by default in Chrome 157 and later. Older Chromium builds can also work if they expose the compatible trial API through `chrome://flags/#canvas-draw-element`.
 
-The DOM and React packages can build scene graphs in any browser-like environment, but rendering requires a browser with `navigator.gpu`; rendering DOM-backed content additionally requires the Chrome flag above. Three integrations require Three's WebGPU renderer, not WebGLRenderer.
+The DOM and React packages can build scene graphs in any browser-like environment. Three integrations require Three's WebGPU renderer.
 
 Reference: [WICG HTML-in-Canvas](https://wicg.github.io/html-in-canvas/).

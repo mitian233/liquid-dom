@@ -232,7 +232,7 @@ renderer.render()
 renderer.destroy()
 ```
 
-`Renderer` creates a `<canvas layoutsubtree="true">`. Append `renderer.canvas` to the page, size it with CSS, and call `render()` from your own frame loop. Use `destroy()` to release GPU and DOM resources. Constructor options are `scene?: Scene` and `maxDpr?: number`; `maxDpr` defaults to `2` and is also mutable.
+`Renderer` creates and configures a canvas for HTML-in-Canvas. Append `renderer.canvas` to the page, size it with CSS, and call `render()` from your own frame loop. Use `destroy()` to release GPU and DOM resources. Constructor options are `scene?: Scene` and `maxDpr?: number`; `maxDpr` defaults to `2` and is also mutable.
 
 Backdrop metrics can be enabled per container:
 
@@ -313,8 +313,7 @@ The root package exports `GlassPointerEvent`, `GlassPointerEventType`, `GlassPoi
 ## Integration Notes
 
 - Rendering requires WebGPU.
-- DOM-backed `Html` content requires the experimental HTML-in-Canvas API, currently available only behind Chrome's Canvas Draw Element flag: `chrome://flags/#canvas-draw-element`.
-- The renderer uses `<canvas layoutsubtree>` and canvas paint events from HTML-in-Canvas to copy live DOM content into GPU textures. Without that flag, glass rendering can initialize, but DOM-backed content will not be captured correctly.
+- DOM-backed `Html` content requires HTML-in-Canvas, enabled by default in Chrome 157 and later. The renderer uses canvas paint events to copy live DOM content into GPU textures.
 - `Renderer` owns its canvas; adapter packages should use `WebGpuGlassCore` instead.
 - DOM content is copied into GPU textures before glass rendering, so call the content source sync path before rendering when writing an adapter.
 - A container's glass nodes share one fused SDF field. Use separate containers for independently composited glass layers.

@@ -308,13 +308,13 @@ export class Html implements Transform {
 
   constructor(options: HtmlInit = {}) {
     this.host = document.createElement('div')
+    this.host.setAttribute('drawable', '')
     this.host.style.position = 'absolute'
     this.host.style.left = '0'
     this.host.style.top = '0'
     this.host.style.display = 'block'
     this.host.style.overflow = 'hidden'
-    // Chrome's HTML-in-canvas copy path can capture an empty texture for scene-level
-    // Html hosts when paint containment is applied here.
+    // Paint containment can cause Chrome to capture an empty texture for scene-level Html hosts.
     this.host.style.transformOrigin = '0 0'
 
     applyTransformDefaults(this, options)

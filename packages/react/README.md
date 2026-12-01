@@ -287,7 +287,7 @@ Interaction handler types are `GlassPointerHandler` and `GlassStateHandler`. Roo
 
 - React 19 is required.
 - Rendering requires WebGPU through `@liquid-dom/core`.
-- DOM-backed `Html` content requires the experimental HTML-in-Canvas API, currently available only behind Chrome's Canvas Draw Element flag: `chrome://flags/#canvas-draw-element`.
+- DOM-backed `Html` content requires HTML-in-Canvas, enabled by default in Chrome 157 and later.
 - `LiquidCanvas` is the only root that exposes `useRenderer()`. Calling `useRenderer()` under `LiquidScene` throws.
 - `LiquidScene` exposes `onInvalidateFrame` and `onInvalidateLayout` so external renderers can support demand-driven rendering.
 - React children inside `Html` are portaled into layout-owned DOM hosts.

@@ -36,7 +36,6 @@ export class WebGpuDomContentSource implements WebGpuGlassContentSource {
     this.targetCanvas = targetCanvas
     this.scene = scene ?? null
     this.domContent = new DomContentSync({ targetCanvas, getCurrentDpr })
-    this.targetCanvas.setAttribute('layoutsubtree', 'true')
     this.targetCanvas.addEventListener('paint', this.handlePaintEvent as EventListener)
   }
 

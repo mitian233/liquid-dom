@@ -2,6 +2,7 @@ import {
   invertMatrix,
   multiplyMatrices,
   scaleOutputMatrix,
+  type Matrix2D,
 } from '../matrix'
 import { Glass, Html, type TraversedSceneLayer } from '../scene'
 import {
@@ -36,8 +37,11 @@ export type { FlattenedContainer } from './interaction'
 /** Typed GPU buffer used for glass content atlas entries. */
 type ContentDataBuffer = GpuStructArrayBuffer<GpuStructDefinition<typeof ContentDataLayout>>
 
-/** Chrome's experimental queue extension for copying DOM elements to textures. */
-type GPUQueueWithElementCopy = GPUQueue & {
+type HtmlInCanvasQueue = GPUQueue & {
+  drawElementImageToTexture?: (
+    source: { source: Element },
+    destination: GPUImageCopyTextureTagged & { size: GPUExtent3D },
+  ) => void
   copyElementImageToTexture: (
     source: { source: Element },
     destination: {
@@ -45,6 +49,13 @@ type GPUQueueWithElementCopy = GPUQueue & {
       width: number
       height: number
     },
+  ) => void
+}
+
+type HtmlInCanvas = HTMLCanvasElement & {
+  updateElementGeometry?: (
+    element: Element,
+    options: { canvasTransform: DOMMatrixInit; preserveHitTestOrder: boolean },
   ) => void
 }
 
@@ -80,41 +91,46 @@ function changedElementsIncludeHost(changedElements: readonly Element[], hosts: 
   return false
 }
 
-/** Mounts and updates a managed HTML host's transform and z-index. */
-function syncHtmlHost(host: HTMLDivElement, canvas: HTMLCanvasElement, transform: string, zIndex: string) {
-  if (host.parentElement !== canvas) {
-    canvas.append(host)
-  }
-  if (host.style.transform !== transform) {
-    host.style.transform = transform
-  }
-  if (host.style.zIndex !== zIndex) {
-    host.style.zIndex = zIndex
-  }
-}
-
-/** Reorders managed HTML hosts to match the renderer's visual ordering. */
-function syncHtmlHostDomOrder(canvas: HTMLCanvasElement, hostOrder: Map<Html, number>) {
-  // Chrome's experimental layoutsubtree hit testing can follow canvas child order
-  // even when the hosts have matching CSS z-index values, so keep DOM order in
-  // sync with the renderer's visual order. The comparison avoids re-appending
-  // every frame, which would continuously invalidate the canvas paint cache.
-  const desiredHosts = [...hostOrder.entries()]
-    .sort((left, right) => left[1] - right[1])
-    .map(([html]) => html.host)
-    .filter((host) => host.parentElement === canvas)
-  const managedHosts = new Set(desiredHosts)
-  const currentHosts = Array.from(canvas.children).filter((child) => managedHosts.has(child as HTMLDivElement))
-
-  if (
-    currentHosts.length === desiredHosts.length &&
+/** Positions managed HTML hosts and keeps hit testing in the renderer's visual order. */
+function syncHtmlHosts(
+  canvas: HtmlInCanvas,
+  hostOrder: Map<Html, number>,
+  hostTransforms: Map<Html, Matrix2D>,
+) {
+  const orderedHtml = [...hostTransforms.entries()].sort(
+    ([left], [right]) => (hostOrder.get(left) ?? 0) - (hostOrder.get(right) ?? 0),
+  )
+  const desiredHosts = orderedHtml.map(([{ host }]) => host)
+  const managedHosts = new Set<Element>(desiredHosts)
+  const currentHosts = Array.from(canvas.children).filter((child) => managedHosts.has(child))
+  const orderMatches = currentHosts.length === desiredHosts.length &&
     currentHosts.every((host, index) => host === desiredHosts[index])
-  ) {
-    return
+
+  // Re-appending unchanged hosts each frame would invalidate the canvas paint cache.
+  if (!orderMatches) {
+    for (const host of desiredHosts) {
+      canvas.append(host)
+    }
   }
 
-  for (const host of desiredHosts) {
-    canvas.append(host)
+  for (const [html, transform] of orderedHtml) {
+    const { host } = html
+    const zIndex = String(hostOrder.get(html) ?? 0)
+    if (host.style.zIndex !== zIndex) {
+      host.style.zIndex = zIndex
+    }
+
+    if (canvas.updateElementGeometry) {
+      canvas.updateElementGeometry(host, {
+        canvasTransform: transform,
+        preserveHitTestOrder: orderMatches,
+      })
+    } else {
+      const cssTransform = matrixToCssTransform(transform)
+      if (host.style.transform !== cssTransform) {
+        host.style.transform = cssTransform
+      }
+    }
   }
 }
 
@@ -142,7 +158,13 @@ export function copyElementToTexture(
   height: number,
   texture: GPUTexture,
 ) {
-  ;(queue as GPUQueueWithElementCopy).copyElementImageToTexture(
+  const htmlQueue = queue as HtmlInCanvasQueue
+  if (typeof htmlQueue.drawElementImageToTexture === 'function') {
+    htmlQueue.drawElementImageToTexture({ source }, { texture, size: { width, height } })
+    return
+  }
+
+  htmlQueue.copyElementImageToTexture(
     { source },
     {
       destination: { texture },
@@ -177,7 +199,14 @@ export class DomContentSync {
   private htmlBlurResources: AdaptiveBlurResources | null = null
 
   /** Creates a DOM content sync helper for one renderer canvas. */
-  constructor(private readonly options: DomContentSyncOptions) {}
+  constructor(private readonly options: DomContentSyncOptions) {
+    const canvas: HtmlInCanvas = options.targetCanvas
+    if (canvas.updateElementGeometry) {
+      canvas.setAttribute('content', 'drawable')
+    } else {
+      canvas.setAttribute('layoutsubtree', 'true')
+    }
+  }
 
   /** Current atlas texture for glass-attached HTML content, if any exists. */
   get atlasTexture() {
@@ -299,9 +328,10 @@ export class DomContentSync {
     containers: FlattenedContainer[],
     hostOrder: Map<Html, number>,
   ) {
-    this.syncSceneHtml(layers, hostOrder)
-    this.syncGlassContent(containers, hostOrder)
-    syncHtmlHostDomOrder(this.options.targetCanvas, hostOrder)
+    const hostTransforms = new Map<Html, Matrix2D>()
+    this.syncSceneHtml(layers, hostOrder, hostTransforms)
+    this.syncGlassContent(containers, hostOrder, hostTransforms)
+    syncHtmlHosts(this.options.targetCanvas, hostOrder, hostTransforms)
   }
 
   /** Returns GPU state for a scene-attached HTML node. */
@@ -347,7 +377,11 @@ export class DomContentSync {
   }
 
   /** Synchronizes textures and transforms for scene-attached HTML layers. */
-  private syncSceneHtml(layers: TraversedSceneLayer[], hostOrder: Map<Html, number>) {
+  private syncSceneHtml(
+    layers: TraversedSceneLayer[],
+    hostOrder: Map<Html, number>,
+    hostTransforms: Map<Html, Matrix2D>,
+  ) {
     const activeHtml = new Set<Html>()
     let layoutChanged = false
     let contentChanged = false
@@ -443,7 +477,7 @@ export class DomContentSync {
               depthOrArrayLayers: 1,
             },
             format: this.presentationFormat,
-            // Required by Chrome's experimental DOM-to-texture copy path for scene Html layers.
+            // Required for uploading DOM content into a scene Html texture.
             usage:
               GPU_TEXTURE_USAGE.COPY_SRC |
               GPU_TEXTURE_USAGE.TEXTURE_BINDING |
@@ -489,12 +523,7 @@ export class DomContentSync {
 
       if (entry.texture) {
         this.sceneHtmlHosts.add(html.host)
-        syncHtmlHost(
-          html.host,
-          this.options.targetCanvas,
-          matrixToCssTransform(layer.transform),
-          String(hostOrder.get(html) ?? 0),
-        )
+        hostTransforms.set(html, layer.transform)
       }
     }
 
@@ -518,7 +547,11 @@ export class DomContentSync {
   }
 
   /** Synchronizes glass-attached HTML entries and atlas packing. */
-  private syncGlassContent(containers: FlattenedContainer[], hostOrder: Map<Html, number>) {
+  private syncGlassContent(
+    containers: FlattenedContainer[],
+    hostOrder: Map<Html, number>,
+    hostTransforms: Map<Html, Matrix2D>,
+  ) {
     const activeContentHtml = new Set<Html>()
     const activeEntries: GlassContentEntry[] = []
     const nextRanges = new Map<Glass, GlassContentRange>()
@@ -559,12 +592,7 @@ export class DomContentSync {
 
           const inverseTransform = invertMatrix(htmlLayer.transform)
           this.glassContentHosts.add(html.host)
-          syncHtmlHost(
-            html.host,
-            this.options.targetCanvas,
-            matrixToCssTransform(multiplyMatrices(glassTransform, htmlLayer.transform)),
-            String(hostOrder.get(html) ?? 0),
-          )
+          hostTransforms.set(html, multiplyMatrices(glassTransform, htmlLayer.transform))
 
           if (!inverseTransform) {
             continue
